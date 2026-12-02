@@ -223,6 +223,7 @@ def main():
     ap.add_argument("--curve", type=float, default=0.7, help="lägre = ljudet växer tidigare")
     ap.add_argument("--font", help="sökväg till egen typsnittsfil")
     ap.add_argument("--no-snap", action="store_true", help="passa inte in milstolpar på musikens slag")
+    ap.add_argument("--silent", action="store_true", help="gör en video helt utan ljud, så att du lägger på låten själv i TikTok eller CapCut")
     ap.add_argument("--audio-only", action="store_true", help="gör bara det bearbetade ljudet (.m4a), utan bilder")
     ap.add_argument("--out", default="ringar.mp4")
     a = ap.parse_args()
@@ -233,7 +234,9 @@ def main():
     delay = 0.22
 
     # Ljud in
-    if a.audio:
+    if a.silent:
+        src = np.zeros((int(D * audio_fx.SR), 2), np.float32)
+    elif a.audio:
         if a.drop is not None:
             a.start = max(0.0, a.drop - (D - 1.7))  # sista bollen går igenom 1,7 s före slutet
             print(f"--drop {a.drop:.1f} s: klippet börjar vid {a.start:.1f} s i låten")
@@ -251,7 +254,7 @@ def main():
     n_rings = int((cy - 30 * sc - 170 * sc) / (8 * sc)) + 1
     t0, t1 = 1.4, D - 1.7 - (a.balls - 1) * delay
     T = schedule(n_rings, t0, t1)
-    if not a.no_snap:
+    if not a.no_snap and not a.silent:
         T = snap_milestones(T, audio_fx.onset_times(src))
     print(f"{n_rings} ringar, {a.balls} bollar, {W}x{H}, {D:.0f} s, första passage {T[0]:.2f} s, sista {T[-1]:.2f} s")
 
@@ -260,7 +263,7 @@ def main():
     done = sum(np.searchsorted(T + k * delay, grid, side="right") for k in range(a.balls))
     prog = (done / (a.balls * n_rings)) ** a.curve
     milestones = T[9::10]
-    out_audio = audio_fx.process(src, grid, prog, milestones)
+    out_audio = None if a.silent else audio_fx.process(src, grid, prog, milestones)
 
     if a.audio_only:
         peak = audio_fx.encode_aac_safe(out_audio, a.out)
@@ -281,11 +284,17 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         wav = os.path.join(tmp, "audio.m4a")
-        peak = audio_fx.encode_aac_safe(out_audio, wav)
-        print(f"Ljudets högsta topp efter kodning: {20 * math.log10(max(peak, 1e-9)):.1f} dBFS")
+        if a.silent:
+            audio_in, audio_out = [], ["-an"]
+            print("Tider att passa låten mot (sekunder):")
+            print(f"  första ringen igenom: {T[0]:.1f} | tionde: {T[9]:.1f} | femtionde: {T[49]:.1f} | sista bollen igenom (final): {t_end:.1f}")
+        else:
+            peak = audio_fx.encode_aac_safe(out_audio, wav)
+            print(f"Ljudets högsta topp efter kodning: {20 * math.log10(max(peak, 1e-9)):.1f} dBFS")
+            audio_in, audio_out = ["-i", wav], ["-c:a", "copy", "-shortest"]
         cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
-               "-r", str(fps), "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "12M", "-bufsize", "24M",
-               "-pix_fmt", "yuv420p", "-c:a", "copy", "-shortest", "-movflags", "+faststart", a.out]
+               "-r", str(fps), "-i", "-", *audio_in, "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "12M", "-bufsize", "24M",
+               "-pix_fmt", "yuv420p", *audio_out, "-movflags", "+faststart", a.out]
         ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         total = int(D * fps)
         for f in range(total):

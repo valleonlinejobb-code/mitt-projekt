@@ -17,6 +17,7 @@ python make_video.py --audio vem_ar_som_oss.mp3 --start 45 --duration 30 --out r
 - `--drop 62`: ange sekunden där refrängen börjar, så landar finalen (sista bollen igenom, fullt ljud) exakt där. Ersätter `--start`.
 - `--balls` antal bollar (standard 5), `--seed` annat slumputfall, `--curve` lägre värde = ljudet växer tidigare.
 - `--width 540` ger en snabbare förhandsvisning, standard är 1080×1920.
+- `--silent`: video helt utan ljud, för att lägga på låten själv i TikTok eller CapCut. Skriver ut tiderna du kan passa låten mot.
 - `--audio-only --out test.m4a` gör bara ljudet, på några sekunder, om du vill höra effekten först.
 
 ## Hur ljudet förbättras
