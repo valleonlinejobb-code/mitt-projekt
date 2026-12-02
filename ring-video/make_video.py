@@ -215,6 +215,7 @@ def main():
     ap.add_argument("--audio", help="ljudfil (mp3/wav/m4a). Utan den används ett eget stand-in-spår")
     ap.add_argument("--start", type=float, default=0.0, help="sekund i låten där klippet börjar")
     ap.add_argument("--duration", type=float, default=30.0, help="videons längd i sekunder")
+    ap.add_argument("--drop", type=float, help="sekund i låten där refrängen/droppen börjar. Då landar videons final (sista bollen genom, full klarhet) exakt där, och --start räknas ut automatiskt")
     ap.add_argument("--width", type=int, default=1080, help="bredd i pixlar (höjd blir 16:9 stående)")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--balls", type=int, default=5)
@@ -233,6 +234,9 @@ def main():
 
     # Ljud in
     if a.audio:
+        if a.drop is not None:
+            a.start = max(0.0, a.drop - (D - 1.7))  # sista bollen går igenom 1,7 s före slutet
+            print(f"--drop {a.drop:.1f} s: klippet börjar vid {a.start:.1f} s i låten")
         src = audio_fx.load_audio(a.audio, a.start, D)
         if np.abs(src).max() < 1e-4:
             sys.exit("Ljudklippet är tomt. Kontrollera --start och att filen innehåller ljud.")

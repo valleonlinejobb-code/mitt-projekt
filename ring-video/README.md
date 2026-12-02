@@ -14,6 +14,7 @@ python make_video.py --audio vem_ar_som_oss.mp3 --start 45 --duration 30 --out r
 - `--audio`: din ljudfil (mp3, wav, m4a). Utan den används ett eget stand-in-spår.
 - `--start`: sekund i låten där klippet ska börja. Välj refrängen eller drop:en.
 - `--duration`: videons längd, standard 30 sekunder.
+- `--drop 62`: ange sekunden där refrängen börjar, så landar finalen (sista bollen igenom, fullt ljud) exakt där. Ersätter `--start`.
 - `--balls` antal bollar (standard 5), `--seed` annat slumputfall, `--curve` lägre värde = ljudet växer tidigare.
 - `--width 540` ger en snabbare förhandsvisning, standard är 1080×1920.
 - `--audio-only --out test.m4a` gör bara ljudet, på några sekunder, om du vill höra effekten först.
