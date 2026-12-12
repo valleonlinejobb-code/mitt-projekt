@@ -187,6 +187,8 @@ export default function App() {
                 key={phaseKey}
                 fakeName={nameOf(ph.target)}
                 word={s.round.word}
+                strokes={s.strokes}
+                players={s.players}
                 onDecide={(correct) => finish(correct ? 'fake' : 'artists', winnerAfter(s.round, ph.target, correct).reason)}
               />
             )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CANVAS, INK_BUDGET, clipToInk, dist, simplify, strokeLength, type Pt, type Stroke, type StrokeMode } from '../lib/game'
 
 const BG = '#14111a'
@@ -172,6 +172,25 @@ export function Canvas({ strokes, colors, turn, draft = [], onDraft, fraction = 
       style={{ background: BG }}
     />
   )
+}
+
+/** Spelar upp en teckning streck för streck. fraction går från 0 till 1. */
+export function useReplay(ms = 4500) {
+  const [fraction, setFraction] = useState(1)
+  const raf = useRef(0)
+  const play = useCallback(() => {
+    cancelAnimationFrame(raf.current)
+    const start = performance.now()
+    const tick = (now: number) => {
+      const f = Math.min((now - start) / ms, 1)
+      setFraction(f)
+      if (f < 1) raf.current = requestAnimationFrame(tick)
+    }
+    setFraction(0)
+    raf.current = requestAnimationFrame(tick)
+  }, [ms])
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+  return { fraction, play }
 }
 
 export function InkBar({ draft }: { draft: Draft }) {

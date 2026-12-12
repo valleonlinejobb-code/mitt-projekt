@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas } from '../components/Canvas'
+import { Canvas, useReplay } from '../components/Canvas'
 import { Button, Screen, cx } from '../components/ui'
 import { feedback } from '../lib/feedback'
 import { POINTS, colorOf, tally, type Player, type Round, type Stats, type Stroke, type Winner } from '../lib/game'
@@ -72,20 +72,40 @@ export function Accused({
 }
 
 /** Sista chansen: den falska säger sin gissning högt och gruppen avgör. */
-export function LastGuess({ fakeName, word, onDecide }: { fakeName: string; word: string; onDecide: (correct: boolean) => void }) {
+export function LastGuess({
+  fakeName,
+  word,
+  strokes,
+  players,
+  onDecide,
+}: {
+  fakeName: string
+  word: string
+  strokes: Stroke[]
+  players: Player[]
+  onDecide: (correct: boolean) => void
+}) {
   const [shown, setShown] = useState(false)
+  const colors = useMemo(() => Object.fromEntries(players.map((p, i) => [p.id, colorOf(i).hex])), [players])
+  const { fraction, play } = useReplay()
   return (
     <Screen>
       <section className="flex flex-1 flex-col items-center justify-center text-center">
         <p className="text-xs font-semibold tracking-[0.14em] text-signal uppercase">Sista chansen</p>
         <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight text-balance">{fakeName}, vad föreställde teckningen?</h1>
-        <p className="mt-3 max-w-sm text-mute">Säg din gissning högt. Gissar du rätt vinner du ändå.</p>
+        <p className="mt-2 max-w-sm text-mute">Titta på teckningen och säg din gissning högt. Gissar du rätt vinner du ändå.</p>
+        <div className="mt-4 w-full max-w-xs">
+          <Canvas strokes={strokes} colors={colors} fraction={fraction} label="Teckningen ni ritade" />
+          <button onClick={play} className="mt-2 text-sm text-brass hover:underline">
+            Spela upp igen
+          </button>
+        </div>
         {!shown ? (
-          <Button className="mt-10 h-14 w-full max-w-sm" onClick={() => setShown(true)}>
+          <Button className="mt-6 h-14 w-full max-w-sm" onClick={() => setShown(true)}>
             Gissningen är sagd – visa ordet
           </Button>
         ) : (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-10 w-full max-w-sm">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-6 w-full max-w-sm">
             <p className="text-sm text-mute">Ordet var</p>
             <p className="mt-1 font-display text-4xl font-extrabold text-brass">{word}</p>
             <p className="mt-6 text-sm text-mute">Var gissningen rätt?</p>
