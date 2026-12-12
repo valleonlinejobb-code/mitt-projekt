@@ -16,7 +16,7 @@ import {
 } from './lib/game'
 import { loadSession, loadStored, saveSession, saveStored, type Saved } from './lib/storage'
 import { useCloudSync } from './lib/useCloudSync'
-import { Elimination, LastGuess, Result } from './screens/Outcome'
+import { Elimination, LastGuess, Result, Troll } from './screens/Outcome'
 import { CategoriesPanel, RulesPanel, SettingsPanel, StatsPanel } from './screens/Panels'
 import { Play } from './screens/Play'
 import { Reveal } from './screens/Reveal'
@@ -30,6 +30,7 @@ type Phase =
   | { kind: 'elimination'; votes: Record<string, string>; target: string; remaining: string[] }
   | { kind: 'guess'; target: string; remaining: string[] }
   | { kind: 'result'; winner: Winner; reason: string }
+  | { kind: 'troll' }
 
 type Session = {
   round: Round
@@ -113,6 +114,7 @@ export default function App() {
 
   const afterElimination = (target: string, remaining: string[]) => {
     if (!session) return
+    if (session.round.troll) return setPhase({ kind: 'troll' })
     if (!session.round.impostorIds.includes(target)) return finish('impostors', 'En oskyldig blev utröstad')
     if (settings.lastGuess) return setPhase({ kind: 'guess', target, remaining })
     afterGuess(false, remaining)
@@ -202,8 +204,8 @@ export default function App() {
                 votes={ph.votes}
                 eliminatedId={ph.target}
                 isImpostor={s.round.impostorIds.includes(ph.target)}
-                remaining={ph.remaining.length}
-                lastGuess={settings.lastGuess}
+                remaining={s.round.troll ? 0 : ph.remaining.length}
+                lastGuess={s.round.troll ? false : settings.lastGuess}
                 onContinue={() => afterElimination(ph.target, ph.remaining)}
               />
             )
@@ -213,6 +215,7 @@ export default function App() {
             const ph = s.phase
             return <LastGuess key={phaseKey} impostorName={nameOf(ph.target)} word={s.round.word} onDecide={(c) => afterGuess(c, ph.remaining)} />
           })()}
+        {s?.phase.kind === 'troll' && <Troll key={phaseKey} round={s.round} players={s.players} onNext={startRound} onHome={exit} />}
         {s?.phase.kind === 'result' && (
           <Result
             key={phaseKey}

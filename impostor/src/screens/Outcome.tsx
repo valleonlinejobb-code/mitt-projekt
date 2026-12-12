@@ -274,3 +274,35 @@ function Confetti({ color }: { color: string }) {
     </div>
   )
 }
+
+/** Trollrunda: alla var impostors. Ingen vinner och inget räknas i statistiken. */
+export function Troll({ round, players, onNext, onHome }: { round: Round; players: Player[]; onNext: () => void; onHome: () => void }) {
+  useEffect(() => feedback('impostor'), [])
+  return (
+    <Screen>
+      <section className="flex flex-1 flex-col items-center justify-center text-center">
+        <motion.div initial={{ scale: 0.3, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 12 }}>
+          <Mask className="mx-auto size-24 text-signal" />
+        </motion.div>
+        <p className="mt-6 text-xs font-semibold tracking-[0.2em] text-signal uppercase">Trollrunda</p>
+        <h1 className="mt-2 font-display text-5xl font-extrabold tracking-tight text-balance" data-testid="troll-title">
+          Alla var impostors!
+        </h1>
+        <p className="mt-3 max-w-sm text-mute">
+          Alla {players.length} fick bara kategorin <b className="text-ivory">{round.categoryName}</b>. Ingen visste ordet, och ingen vinner eller förlorar poäng.
+        </p>
+        <p className="mt-4 text-sm text-mute">
+          Ordet hade varit <span className="text-brass">{round.word}</span>.
+        </p>
+      </section>
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <Button className="h-16" onClick={onHome}>
+          Ändra
+        </Button>
+        <Button variant="primary" className="h-16 text-lg" onClick={onNext}>
+          Ny runda
+        </Button>
+      </div>
+    </Screen>
+  )
+}

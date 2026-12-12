@@ -6,7 +6,7 @@ import {
   clampSettings,
   createRound,
   decideVote,
-  DEFAULT_SETTINGS,
+  DEFAULT_SETTINGS as REAL_DEFAULTS,
   eliminate,
   maxImpostors,
   mergeExtraWords,
@@ -20,6 +20,9 @@ import {
   type Settings,
   wordPool,
 } from './game'
+
+/** Testerna ska vara förutsägbara: ingen slumpad trollrunda om inte testet ber om det. */
+const DEFAULT_SETTINGS = { ...REAL_DEFAULTS, trollOdds: 0 }
 
 /** Deterministisk slumpgenerator för testerna. */
 function seeded(seed: number) {
@@ -399,5 +402,48 @@ describe('pågående runda', () => {
     expect(loadSession()).toBeNull()
     localStorage.setItem('impostor.session.v1', JSON.stringify({ players: [], round: {} }))
     expect(loadSession()).toBeNull()
+  })
+})
+
+describe('trollrunda', () => {
+  const mk = (odds: number, seed: number, extra = {}) =>
+    createRound({ players: players(5), settings: { ...DEFAULT_SETTINGS, trollOdds: odds, ...extra }, categories: BUILTIN_CATEGORIES, recentWords: [], number: 1, rng: seeded(seed) })
+
+  it('1 på 1 ger alltid trollrunda där alla är impostors', () => {
+    for (let i = 1; i < 20; i++) {
+      const r = mk(1, i * 104729)
+      if ('error' in r) throw new Error(r.error)
+      expect(r.troll).toBe(true)
+      expect(r.impostorIds).toHaveLength(5)
+      expect(r.order).toHaveLength(5)
+    }
+  })
+  it('avstängt ger aldrig trollrunda', () => {
+    for (let i = 1; i < 50; i++) {
+      const r = mk(0, i * 104729)
+      if ('error' in r) throw new Error(r.error)
+      expect(r.troll).toBeUndefined()
+      expect(r.impostorIds).toHaveLength(1)
+    }
+  })
+  it('1 på 20 är ungefär var tjugonde runda', () => {
+    let n = 0
+    const rng = seeded(123456)
+    for (let i = 0; i < 4000; i++) {
+      const r = createRound({ players: players(4), settings: { ...DEFAULT_SETTINGS, trollOdds: 20 }, categories: BUILTIN_CATEGORIES, recentWords: [], number: 1, rng })
+      if (!('error' in r) && r.troll) n++
+    }
+    expect(n).toBeGreaterThan(120)
+    expect(n).toBeLessThan(290)
+  })
+  it('impostorerna får inte veta varandra i en trollrunda', () => {
+    const r = mk(1, 99991, { impostorsKnow: true })
+    if ('error' in r) throw new Error(r.error)
+    const role = roleFor(r, 'p0', true)
+    expect(role.kind === 'impostor' && role.partners).toEqual([])
+  })
+  it('klämmer ogiltiga odds till 50 men behåller giltiga', () => {
+    expect(clampSettings({ ...DEFAULT_SETTINGS, trollOdds: -3 }, 5).trollOdds).toBe(50)
+    expect(clampSettings({ ...DEFAULT_SETTINGS, trollOdds: 100 }, 5).trollOdds).toBe(100)
   })
 })

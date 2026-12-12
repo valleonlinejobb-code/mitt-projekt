@@ -36,6 +36,8 @@ export type Settings = {
   /** 'random' eller ett spelar-id. */
   startPlayer: string
   revealStyle: 'hold' | 'tap'
+  /** Trollrunda: 1 på så här många rundor är alla impostors. 0 = av. */
+  trollOdds: number
   sound: boolean
   vibration: boolean
 }
@@ -55,9 +57,13 @@ export const DEFAULT_SETTINGS: Settings = {
   impostorMayStart: false,
   startPlayer: 'random',
   revealStyle: 'hold',
+  trollOdds: 50,
   sound: true,
   vibration: true,
 }
+
+/** Tillåtna odds för trollrunda. 0 = av. */
+export const TROLL_ODDS = [0, 20, 50, 100]
 
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 20
@@ -74,6 +80,7 @@ export function clampSettings(s: Settings, playerCount: number): Settings {
     ...s,
     impostorCount: Math.min(Math.max(1, Math.round(s.impostorCount) || 1), maxImpostors(playerCount)),
     hintChance,
+    trollOdds: Number.isInteger(s.trollOdds) && s.trollOdds >= 0 && s.trollOdds <= 1000 ? s.trollOdds : 50,
     timerSeconds: Math.min(900, Math.max(0, Math.round(s.timerSeconds) || 0)),
   }
 }
@@ -191,6 +198,8 @@ export type Round = {
   hints: Record<string, string | null>
   /** Turordning, börjar med startspelaren. */
   order: string[]
+  /** Trollrunda: alla är impostors och ingen känner till ordet. */
+  troll?: boolean
 }
 
 export type RoundError = { error: string }
@@ -223,7 +232,9 @@ export function createRound(input: {
   const entry = pick(words, rng)
 
   // Rättvis lottning: blanda alla och ta de första.
-  const impostorIds = shuffle(players.map((p) => p.id), rng).slice(0, settings.impostorCount)
+  // Ibland en trollrunda där alla är impostors
+  const troll = settings.trollOdds > 0 && rng() * settings.trollOdds < 1
+  const impostorIds = troll ? players.map((p) => p.id) : shuffle(players.map((p) => p.id), rng).slice(0, settings.impostorCount)
 
   const giveHint =
     settings.mode === 'hint' ? true : settings.mode === 'random' ? rng() * 100 < settings.hintChance : false
@@ -241,12 +252,12 @@ export function createRound(input: {
   else {
     const candidates = players
       .map((p, i) => ({ p, i }))
-      .filter(({ p }) => settings.impostorMayStart || !impostorIds.includes(p.id))
+      .filter(({ p }) => troll || settings.impostorMayStart || !impostorIds.includes(p.id))
     starterIdx = pick(candidates, rng).i
   }
   const order = [...players.slice(starterIdx), ...players.slice(0, starterIdx)].map((p) => p.id)
 
-  return { number, categoryId: category.id, categoryName: category.name, word: entry.word, impostorIds, hints, order }
+  return { number, categoryId: category.id, categoryName: category.name, word: entry.word, impostorIds, hints, order, ...(troll ? { troll: true } : {}) }
 }
 
 export type Role =
@@ -259,7 +270,7 @@ export function roleFor(round: Round, playerId: string, impostorsKnow: boolean):
       kind: 'impostor',
       category: round.categoryName,
       hint: round.hints[playerId] ?? null,
-      partners: impostorsKnow ? round.impostorIds.filter((id) => id !== playerId) : [],
+      partners: impostorsKnow && !round.troll ? round.impostorIds.filter((id) => id !== playerId) : [],
     }
   }
   return { kind: 'crew', word: round.word, category: round.categoryName }

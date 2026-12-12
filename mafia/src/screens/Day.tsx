@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Button, Screen, cx } from '../components/ui'
 import { feedback } from '../lib/feedback'
-import { ROLE_NAME, tally, type Player, type Roles, type Stats, type Winner } from '../lib/game'
+import { roleOf, tally, type Player, type RoleDef, type Roles, type Stats, type Winner } from '../lib/game'
 import { Hat } from './Setup'
 
 const nameIn = (players: Player[]) => (id: string) => players.find((p) => p.id === id)?.name ?? '?'
@@ -11,6 +11,7 @@ const nameIn = (players: Player[]) => (id: string) => players.find((p) => p.id =
 export function Morning({
   players,
   roles,
+  defs,
   alive,
   killed,
   revealRoles,
@@ -19,6 +20,7 @@ export function Morning({
 }: {
   players: Player[]
   roles: Roles
+  defs: RoleDef[]
   alive: string[]
   killed: string | null
   revealRoles: boolean
@@ -48,7 +50,7 @@ export function Morning({
             <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center" data-testid="morning-killed">
               <span className="font-display text-5xl font-extrabold text-signal">{name(killed)}</span>
               <span className="mt-2 text-xl">hittades död</span>
-              {revealRoles && <span className="mt-3 rounded-full bg-panel-2 px-3 py-1 text-sm text-mute">Var {ROLE_NAME[roles[killed]].toLowerCase()}</span>}
+              {revealRoles && <span className="mt-3 rounded-full bg-panel-2 px-3 py-1 text-sm text-mute">Var {roleOf(defs, roles[killed]).name.toLowerCase()}</span>}
             </motion.div>
           ) : (
             <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center" data-testid="morning-safe">
@@ -70,6 +72,7 @@ export function Morning({
 export function Out({
   players,
   roles,
+  defs,
   votes,
   outId,
   revealRoles,
@@ -77,6 +80,7 @@ export function Out({
 }: {
   players: Player[]
   roles: Roles
+  defs: RoleDef[]
   votes: Record<string, string>
   outId: string | null
   revealRoles: boolean
@@ -95,8 +99,8 @@ export function Out({
             </h1>
             <p className="mt-1 text-mute">{counts[outId] ?? 0} röster</p>
             {revealRoles ? (
-              <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.6 }} className={cx('mt-8 rounded-3xl px-7 py-5 font-display text-3xl font-extrabold', roles[outId] === 'mafia' ? 'bg-signal/15 text-signal' : 'bg-brass/15 text-brass')}>
-                {roles[outId] === 'mafia' ? 'Var maffia!' : `Var ${ROLE_NAME[roles[outId]].toLowerCase()}`}
+              <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.6 }} className={cx('mt-8 rounded-3xl px-7 py-5 font-display text-3xl font-extrabold', roleOf(defs, roles[outId]).team === 'mafia' ? 'bg-signal/15 text-signal' : 'bg-brass/15 text-brass')}>
+                {roleOf(defs, roles[outId]).id === 'mafia' ? 'Var maffia!' : `Var ${roleOf(defs, roles[outId]).name.toLowerCase()}${roleOf(defs, roles[outId]).team === 'mafia' ? ' (i maffian)' : ''}`}
               </motion.div>
             ) : (
               <p className="mt-8 text-mute">Rollen hålls hemlig.</p>
@@ -119,6 +123,7 @@ export function Out({
 export function Result({
   players,
   roles,
+  defs,
   winner,
   stats,
   onNext,
@@ -126,6 +131,7 @@ export function Result({
 }: {
   players: Player[]
   roles: Roles
+  defs: RoleDef[]
   winner: Winner
   stats: Stats
   onNext: () => void
@@ -150,8 +156,8 @@ export function Result({
           {players.map((p) => (
             <li key={p.id} className="flex items-center justify-between rounded-2xl bg-panel px-4 py-2.5">
               <span className="font-medium">{p.name}</span>
-              <span className={cx('text-sm', roles[p.id] === 'mafia' ? 'text-signal' : 'text-mute')} data-testid={`role-${p.name}`}>
-                {ROLE_NAME[roles[p.id]]}
+              <span className={cx('text-sm', roleOf(defs, roles[p.id]).team === 'mafia' ? 'text-signal' : 'text-mute')} data-testid={`role-${p.name}`}>
+                {roleOf(defs, roles[p.id]).name}
               </span>
             </li>
           ))}

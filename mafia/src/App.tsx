@@ -2,6 +2,7 @@ import { AnimatePresence } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { configureFeedback } from './lib/feedback'
 import {
+  allRoles,
   applyResult,
   checkWin,
   createRoles,
@@ -11,6 +12,7 @@ import {
   shuffle,
   type NightPicks,
   type Player,
+  type RoleDef,
   type Roles,
   type Winner,
 } from './lib/game'
@@ -18,7 +20,7 @@ import { loadSession, loadStored, saveSession, saveStored, type Saved } from './
 import { useCloudSync } from './lib/useCloudSync'
 import { Morning, Out, Result } from './screens/Day'
 import { Night } from './screens/Night'
-import { RulesPanel, SettingsPanel, StatsPanel } from './screens/Panels'
+import { RolesPanel, RulesPanel, SettingsPanel, StatsPanel } from './screens/Panels'
 import { Reveal } from './screens/Reveal'
 import { Setup } from './screens/Setup'
 import { Vote } from './screens/Vote'
@@ -34,12 +36,14 @@ type Phase =
 type Session = {
   players: Player[]
   roles: Roles
+  /** Rolldefinitionerna som gäller i det här spelet. */
+  defs: RoleDef[]
   alive: string[]
   night: number
   phase: Phase
 }
 
-type Panel = 'settings' | 'rules' | 'stats' | null
+type Panel = 'settings' | 'rules' | 'stats' | 'roles' | null
 
 export default function App() {
   const [stored] = useState(() => loadStored())
@@ -66,29 +70,28 @@ export default function App() {
 
   const startGame = () => {
     const players = data.players.map((p, i) => ({ ...p, name: p.name.trim() || `Spelare ${i + 1}` }))
-    const roles = createRoles(players, settings)
+    const roles = createRoles(players, settings, data.customRoles, data.counts)
     if ('error' in roles) return setError(roles.error)
     setError(null)
     update({ players, roundsPlayed: data.roundsPlayed + 1 })
-    setSession({ players, roles, alive: players.map((p) => p.id), night: 1, phase: { kind: 'reveal', index: 0 } })
+    setSession({ players, roles, defs: allRoles(data.customRoles), alive: players.map((p) => p.id), night: 1, phase: { kind: 'reveal', index: 0 } })
   }
 
   const startNight = (s: Session, night: number, alive = s.alive) =>
     setPhase({ kind: 'night', order: shuffle(alive), step: 0, picks: emptyPicks() }, { night, alive })
 
   const finish = (s: Session, winner: Winner) => {
-    setData((d) => ({ ...d, stats: applyResult(d.stats, s.players, s.roles, winner) }))
+    setData((d) => ({ ...d, stats: applyResult(d.stats, s.players, s.roles, s.defs, winner) }))
     setPhase({ kind: 'result', winner })
   }
 
   const onAct = (s: Session, ph: Extract<Phase, { kind: 'night' }>, target: string | null) => {
     const actor = ph.order[ph.step]
-    const kind = s.roles[actor]
-    const picks: NightPicks = { ...ph.picks, mafia: { ...ph.picks.mafia } }
+    const ability = (s.defs.find((d) => d.id === s.roles[actor]) ?? s.defs[3]).ability
+    const picks: NightPicks = { kills: { ...ph.picks.kills }, saves: [...ph.picks.saves] }
     if (target) {
-      if (kind === 'mafia') picks.mafia[actor] = target
-      else if (kind === 'doctor') picks.save = target
-      else if (kind === 'police') picks.check = target
+      if (ability === 'kill') picks.kills[actor] = target
+      else if (ability === 'save') picks.saves.push(target)
     }
     if (ph.step + 1 < ph.order.length) return setPhase({ ...ph, step: ph.step + 1, picks })
     const res = resolveNight(picks)
@@ -115,13 +118,14 @@ export default function App() {
     <>
       <AnimatePresence mode="wait">
         {!s && (
-          <Setup key="setup" players={data.players} settings={settings} error={error} cloud={cloud} onPlayers={(players) => update({ players })} onStart={startGame} open={setPanel} />
+          <Setup key="setup" players={data.players} settings={settings} customRoles={data.customRoles} counts={data.counts} error={error} cloud={cloud} onPlayers={(players) => update({ players })} onStart={startGame} open={setPanel} />
         )}
         {s?.phase.kind === 'reveal' && (
           <Reveal
             key={phaseKey}
             players={s.players}
             roles={s.roles}
+            defs={s.defs}
             startIndex={s.phase.index}
             onProgress={(index) => setPhase({ kind: 'reveal', index })}
             onDone={() => startNight(s, 1)}
@@ -136,6 +140,7 @@ export default function App() {
                 key={phaseKey}
                 players={s.players}
                 roles={s.roles}
+                defs={s.defs}
                 alive={s.alive}
                 actorId={ph.order[ph.step]}
                 step={ph.step}
@@ -155,12 +160,13 @@ export default function App() {
                 key={phaseKey}
                 players={s.players}
                 roles={s.roles}
+                defs={s.defs}
                 alive={s.alive}
                 killed={ph.killed}
                 revealRoles={settings.revealRoles}
                 night={s.night}
                 onContinue={() => {
-                  const w = checkWin(s.roles, s.alive)
+                  const w = checkWin(s.roles, s.defs, s.alive)
                   if (w) finish(s, w)
                   else setPhase({ kind: 'vote', runoff: null })
                 }}
@@ -190,11 +196,12 @@ export default function App() {
                 key={phaseKey}
                 players={s.players}
                 roles={s.roles}
+                defs={s.defs}
                 votes={ph.votes}
                 outId={ph.out}
                 revealRoles={settings.revealRoles}
                 onContinue={() => {
-                  const w = checkWin(s.roles, s.alive)
+                  const w = checkWin(s.roles, s.defs, s.alive)
                   if (w) finish(s, w)
                   else startNight(s, s.night + 1)
                 }}
@@ -202,11 +209,22 @@ export default function App() {
             )
           })()}
         {s?.phase.kind === 'result' && (
-          <Result key={phaseKey} players={s.players} roles={s.roles} winner={s.phase.winner} stats={data.stats} onNext={startGame} onHome={exit} />
+          <Result key={phaseKey} players={s.players} roles={s.roles} defs={s.defs} winner={s.phase.winner} stats={data.stats} onNext={startGame} onHome={exit} />
         )}
       </AnimatePresence>
 
       <SettingsPanel open={panel === 'settings'} onClose={() => setPanel(null)} settings={settings} onSettings={(s2) => update({ settings: s2 })} />
+      <RolesPanel
+        open={panel === 'roles'}
+        onClose={() => setPanel(null)}
+        playerCount={data.players.length}
+        settings={settings}
+        customRoles={data.customRoles}
+        counts={data.counts}
+        onSettings={(s2) => update({ settings: s2 })}
+        onCounts={(counts) => update({ counts })}
+        onCustomRoles={(customRoles) => update({ customRoles })}
+      />
       <RulesPanel open={panel === 'rules'} onClose={() => setPanel(null)} />
       <StatsPanel open={panel === 'stats'} onClose={() => setPanel(null)} stats={data.stats} players={data.players} onReset={() => update({ stats: {} })} />
     </>

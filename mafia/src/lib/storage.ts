@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MAX_PLAYERS, newId, type Player, type Settings, type Stats } from './game'
+import { DEFAULT_SETTINGS, MAX_CUSTOM_ROLES, MAX_PLAYERS, cleanRole, newId, type Player, type RoleDef, type Settings, type Stats } from './game'
 
 const KEY = 'mafia.v1'
 const SESSION_KEY = 'mafia.session.v1'
@@ -6,6 +6,10 @@ const SESSION_KEY = 'mafia.session.v1'
 export type Saved = {
   players: Player[]
   settings: Settings
+  /** Egna roller du skapat. */
+  customRoles: RoleDef[]
+  /** Antal per roll (roll-id → antal). Används när fördelningen inte är automatisk, och alltid för egna roller. */
+  counts: Record<string, number>
   stats: Stats
   roundsPlayed: number
 }
@@ -14,6 +18,8 @@ export function defaultSaved(): Saved {
   return {
     players: Array.from({ length: 6 }, (_, i) => ({ id: newId(), name: `Spelare ${i + 1}` })),
     settings: { ...DEFAULT_SETTINGS },
+    customRoles: [],
+    counts: { mafia: 1, doctor: 1, police: 1 },
     stats: {},
     roundsPlayed: 0,
   }
@@ -34,9 +40,24 @@ export function sanitize(raw: unknown): Saved {
       if (typeof v === typeof DEFAULT_SETTINGS[k] && (k !== 'voteMode' || v === 'open' || v === 'secret')) (settings as Record<string, unknown>)[k] = v
     }
   }
+  const seen = new Set(['mafia', 'doctor', 'police', 'citizen'])
+  const customRoles: RoleDef[] = []
+  if (Array.isArray(r.customRoles))
+    for (const raw of r.customRoles) {
+      const c = cleanRole(raw as Partial<RoleDef>)
+      if (c && !seen.has(c.id) && customRoles.length < MAX_CUSTOM_ROLES) {
+        seen.add(c.id)
+        customRoles.push(c)
+      }
+    }
+  const counts: Record<string, number> = { ...base.counts }
+  if (r.counts && typeof r.counts === 'object')
+    for (const [k, v] of Object.entries(r.counts)) if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_PLAYERS && (seen.has(k) || k in base.counts)) counts[k] = Math.floor(v)
   return {
     players: players.length >= 4 ? players : base.players,
     settings,
+    customRoles,
+    counts,
     stats: r.stats && typeof r.stats === 'object' ? (r.stats as Stats) : {},
     roundsPlayed: typeof r.roundsPlayed === 'number' ? r.roundsPlayed : 0,
   }
@@ -83,6 +104,7 @@ export function loadSession<T>(): T | null {
       raw.players.length >= 4 &&
       raw.roles &&
       typeof raw.roles === 'object' &&
+      Array.isArray(raw.defs) &&
       Array.isArray(raw.alive) &&
       typeof raw.night === 'number' &&
       raw.phase &&

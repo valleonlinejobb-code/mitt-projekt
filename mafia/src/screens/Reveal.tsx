@@ -2,19 +2,19 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Button, Screen, cx } from '../components/ui'
 import { feedback } from '../lib/feedback'
-import { ROLE_NAME, ROLE_TEXT, partnersOf, type Player, type Roles } from '../lib/game'
+import { partnersOf, roleOf, type Player, type RoleDef, type Roles } from '../lib/game'
 import { Hat } from './Setup'
 
-export function RoleFace({ roles, players, id }: { roles: Roles; players: Player[]; id: string }) {
-  const kind = roles[id]
-  const partners = kind === 'mafia' ? partnersOf(roles, id).map((x) => players.find((p) => p.id === x)?.name ?? '?') : []
+export function RoleFace({ roles, defs, players, id }: { roles: Roles; defs: RoleDef[]; players: Player[]; id: string }) {
+  const def = roleOf(defs, roles[id])
+  const partners = partnersOf(roles, defs, id).map((x) => players.find((p) => p.id === x)?.name ?? '?')
   return (
     <>
       <span className="text-xs font-semibold tracking-[0.2em] text-mute uppercase">Din roll</span>
-      <span className={cx('mt-3 font-display text-4xl font-extrabold tracking-tight', kind === 'mafia' ? 'text-signal' : 'text-brass')} data-testid="secret-role" data-role={kind}>
-        {ROLE_NAME[kind]}
+      <span className={cx('mt-3 font-display text-4xl font-extrabold tracking-tight', def.team === 'mafia' ? 'text-signal' : 'text-brass')} data-testid="secret-role" data-role={def.id}>
+        {def.name}
       </span>
-      <span className="mt-4 max-w-[16rem] text-sm text-mute">{ROLE_TEXT[kind]}</span>
+      <span className="mt-4 max-w-[16rem] text-sm text-mute">{def.text}</span>
       {partners.length > 0 && (
         <span className="mt-4 text-sm text-mute">
           Din maffiakompis: <span className="text-ivory">{partners.join(', ')}</span>
@@ -28,6 +28,7 @@ export function RoleFace({ roles, players, id }: { roles: Roles; players: Player
 export function Reveal({
   players,
   roles,
+  defs,
   startIndex = 0,
   onProgress,
   onDone,
@@ -35,6 +36,7 @@ export function Reveal({
 }: {
   players: Player[]
   roles: Roles
+  defs: RoleDef[]
   startIndex?: number
   onProgress?: (i: number) => void
   onDone: () => void
@@ -60,7 +62,7 @@ export function Reveal({
     if (revealed) return
     setRevealed(true)
     setSeen(true)
-    feedback(roles[player.id] === 'mafia' ? 'impostor' : 'reveal')
+    feedback(roleOf(defs, roles[player.id]).team === 'mafia' ? 'impostor' : 'reveal')
   }
   const hide = () => setRevealed(false)
   const next = () => {
@@ -73,7 +75,7 @@ export function Reveal({
       setStage('pass')
     }
   }
-  const mafia = revealed && roles[player.id] === 'mafia'
+  const mafia = revealed && roleOf(defs, roles[player.id]).team === 'mafia'
 
   return (
     <Screen className="no-select">
@@ -123,7 +125,7 @@ export function Reveal({
                   <span className="mt-1 text-sm text-mute">Släpp för att dölja</span>
                 </div>
                 <div className={cx('absolute inset-0 flex flex-col items-center justify-center rounded-[32px] border p-6 text-center', mafia ? 'border-signal/60 bg-[#2a1214]' : 'border-brass/40 bg-[#221d14]')} style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
-                  {revealed && <RoleFace roles={roles} players={players} id={player.id} />}
+                  {revealed && <RoleFace roles={roles} defs={defs} players={players} id={player.id} />}
                 </div>
               </motion.button>
             </div>

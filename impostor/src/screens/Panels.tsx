@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Label, Row, Segmented, Sheet, Toggle, cx } from '../components/ui'
 import { GROUPS } from '../data/words'
-import { newId, normalize, parseWordLines, type Category, type ExtraWords, type Player, type Settings, type Stats } from '../lib/game'
+import { TROLL_ODDS, newId, normalize, parseWordLines, type Category, type ExtraWords, type Player, type Settings, type Stats } from '../lib/game'
 
 // ---------------- Kategorier ----------------
 
@@ -384,6 +384,19 @@ export function SettingsPanel({
           <Toggle label="Samma ledtråd till alla impostors" on={settings.sameHint} onChange={(v) => set('sameHint', v)} />
         </Row>
       )}
+
+      <Label>Trollrunda</Label>
+      <Segmented
+        label="Trollrunda"
+        value={settings.trollOdds}
+        onChange={(v) => set('trollOdds', v)}
+        options={TROLL_ODDS.map((n) => ({ value: n, label: n === 0 ? 'Av' : `1 på ${n}` }))}
+      />
+      <p className="mt-2 text-sm text-mute">
+        {settings.trollOdds === 0
+          ? 'Alla rundor är vanliga.'
+          : `Varje runda är det en chans på ${settings.trollOdds} att alla är impostors. Ingen vet det förrän efter omröstningen.`}
+      </p>
 
       <Label>Svårighet</Label>
       <Segmented

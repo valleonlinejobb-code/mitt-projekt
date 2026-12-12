@@ -2,7 +2,7 @@ import { AnimatePresence, motion, Reorder } from 'motion/react'
 import { useState } from 'react'
 import { Button, Screen, cx } from '../components/ui'
 import type { CloudStatus } from '../lib/cloud'
-import { MAX_PLAYERS, MIN_PLAYERS, ROLE_NAME, mixFor, newId, type Player, type Settings } from '../lib/game'
+import { MAX_PLAYERS, MIN_PLAYERS, allRoles, mixFor, newId, validateMix, type Player, type RoleDef, type Settings } from '../lib/game'
 
 const CLOUD_TEXT: Record<CloudStatus, string> = {
   connecting: 'Ansluter till ditt konto …',
@@ -33,6 +33,8 @@ export function Hat({ className }: { className?: string }) {
 export function Setup({
   players,
   settings,
+  customRoles,
+  counts,
   error,
   cloud,
   onPlayers,
@@ -41,14 +43,18 @@ export function Setup({
 }: {
   players: Player[]
   settings: Settings
+  customRoles: RoleDef[]
+  counts: Record<string, number>
   error: string | null
   cloud: CloudStatus
   onPlayers: (p: Player[]) => void
   onStart: () => void
-  open: (panel: 'settings' | 'rules' | 'stats') => void
+  open: (panel: 'settings' | 'rules' | 'stats' | 'roles') => void
 }) {
   const [newName, setNewName] = useState('')
-  const mix = mixFor(players.length, settings)
+  const defs = allRoles(customRoles)
+  const mix = mixFor(players.length, settings, customRoles, counts)
+  const problem = validateMix(players.length, mix, defs)
 
   const add = () => {
     if (players.length >= MAX_PLAYERS) return
@@ -158,16 +164,22 @@ export function Setup({
       </section>
 
       <section className="mt-6 rounded-3xl border border-line bg-panel p-4">
-        <div className="text-xs font-semibold tracking-[0.14em] text-mute uppercase">Roller i den här rundan</div>
+        <div className="flex items-center justify-between">
+          <div className="text-xs font-semibold tracking-[0.14em] text-mute uppercase">Roller i spelet</div>
+          <button onClick={() => open('roles')} className="text-sm text-brass hover:underline">
+            Ändra roller
+          </button>
+        </div>
         <div className="mt-2 flex flex-wrap gap-2" aria-label="Rollfördelning">
-          {(['mafia', 'doctor', 'police', 'citizen'] as const).map((k) =>
-            mix[k] > 0 ? (
-              <span key={k} className={cx('rounded-full px-3 py-1 text-sm', k === 'mafia' ? 'bg-signal/15 text-signal' : 'bg-panel-2 text-ivory')}>
-                {mix[k]} × {ROLE_NAME[k]}
+          {defs.map((d) =>
+            (mix[d.id] ?? 0) > 0 ? (
+              <span key={d.id} className={cx('rounded-full px-3 py-1 text-sm', d.team === 'mafia' ? 'bg-signal/15 text-signal' : 'bg-panel-2 text-ivory')}>
+                {mix[d.id]} × {d.name}
               </span>
             ) : null,
           )}
         </div>
+        {problem && <p className="mt-2 text-sm text-signal">{problem}</p>}
       </section>
 
       <div className="flex-1" />

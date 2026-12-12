@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Button, Screen, cx } from '../components/ui'
-import { ROLE_NAME, type NightPicks, type Player, type Roles } from '../lib/game'
+import { roleOf, type NightPicks, type Player, type RoleDef, type Roles } from '../lib/game'
 
 /**
  * En spelares nattur. Alla levande får mobilen, även de utan förmåga,
@@ -10,6 +10,7 @@ import { ROLE_NAME, type NightPicks, type Player, type Roles } from '../lib/game
 export function Night({
   players,
   roles,
+  defs,
   alive,
   actorId,
   step,
@@ -21,6 +22,7 @@ export function Night({
 }: {
   players: Player[]
   roles: Roles
+  defs: RoleDef[]
   alive: string[]
   actorId: string
   step: number
@@ -33,31 +35,33 @@ export function Night({
   const [stage, setStage] = useState<'pass' | 'act' | 'result'>('pass')
   const [choice, setChoice] = useState<string | null>(null)
   const actor = players.find((p) => p.id === actorId)!
-  const kind = roles[actorId]
+  const def = roleOf(defs, roles[actorId])
+  const kind = def.ability
+  const teamOf = (id: string) => roleOf(defs, roles[id]).team
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? '?'
   const living = players.filter((p) => alive.includes(p.id))
 
   // vem man kan välja
   const candidates =
-    kind === 'mafia' ? living.filter((p) => roles[p.id] !== 'mafia') : kind === 'doctor' ? living : living.filter((p) => p.id !== actorId)
+    kind === 'kill' ? living.filter((p) => teamOf(p.id) !== 'mafia') : kind === 'save' ? living : living.filter((p) => p.id !== actorId)
 
   const title: Record<typeof kind, string> = {
-    mafia: 'Vem ska försvinna i natt?',
-    doctor: 'Vem vill du rädda?',
-    police: 'Vem vill du undersöka?',
-    citizen: 'Du sover tungt',
+    kill: 'Vem ska försvinna i natt?',
+    save: 'Vem vill du rädda?',
+    check: 'Vem vill du undersöka?',
+    none: 'Du sover tungt',
   }
   const sub: Record<typeof kind, string> = {
-    mafia: 'Ni är flera: den som fått flest val av er tas. Lika lottas.',
-    doctor: 'Du får rädda dig själv.',
-    police: 'Du får veta om personen är maffia.',
-    citizen: 'Du har ingen förmåga. Peka på någon, det spelar ingen roll, så att ingen ser vem som har en roll.',
+    kill: 'Ni är flera: den som fått flest val av er tas. Lika lottas.',
+    save: 'Du får rädda dig själv.',
+    check: 'Du får veta om personen är i maffian.',
+    none: 'Du har ingen förmåga i natt. Peka på någon, det spelar ingen roll, så att ingen ser vem som har en roll.',
   }
-  const partnerPicks = kind === 'mafia' ? Object.entries(picks.mafia).filter(([id]) => id !== actorId) : []
+  const partnerPicks = kind === 'kill' ? Object.entries(picks.kills).filter(([id]) => id !== actorId) : []
 
   const confirm = () => {
     if (!choice) return
-    if (kind === 'police') setStage('result')
+    if (kind === 'check') setStage('result')
     else onAct(choice)
   }
 
@@ -89,7 +93,7 @@ export function Night({
 
   if (stage === 'result') {
     const target = choice!
-    const isMafia = roles[target] === 'mafia'
+    const isMafia = teamOf(target) === 'mafia'
     return (
       <Screen>
         {header}
@@ -97,7 +101,7 @@ export function Night({
           <p className="text-mute">Du undersökte</p>
           <h1 className="mt-1 font-display text-4xl font-extrabold">{nameOf(target)}</h1>
           <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={cx('mt-8 rounded-3xl px-8 py-6 font-display text-3xl font-extrabold', isMafia ? 'bg-signal/15 text-signal' : 'bg-brass/15 text-brass')} data-testid="police-result" data-mafia={isMafia}>
-            {isMafia ? 'Är maffia' : 'Är inte maffia'}
+            {isMafia ? 'Är i maffian' : 'Är inte i maffian'}
           </motion.div>
         </section>
         <Button variant="primary" className="h-16 w-full text-lg" onClick={() => onAct(target)}>
@@ -111,7 +115,7 @@ export function Night({
     <Screen>
       {header}
       <section className="mt-5">
-        <p className={cx('text-xs font-semibold tracking-[0.14em] uppercase', kind === 'mafia' ? 'text-signal' : 'text-brass')}>{ROLE_NAME[kind]}</p>
+        <p className={cx('text-xs font-semibold tracking-[0.14em] uppercase', def.team === 'mafia' ? 'text-signal' : 'text-brass')}>{def.name}</p>
         <h1 className="mt-1 font-display text-4xl font-extrabold tracking-tight text-balance">{title[kind]}</h1>
         <p className="mt-2 text-mute">{sub[kind]}</p>
         {partnerPicks.length > 0 && (
@@ -135,7 +139,7 @@ export function Night({
       </div>
       <div className="flex-1" />
       <Button variant="primary" className="mt-8 h-16 w-full text-lg" disabled={!choice} onClick={confirm}>
-        {kind === 'police' ? 'Undersök' : 'Bekräfta'}
+        {kind === 'check' ? 'Undersök' : 'Bekräfta'}
       </Button>
     </Screen>
   )
