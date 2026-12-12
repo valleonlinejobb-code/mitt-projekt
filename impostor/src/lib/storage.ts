@@ -25,15 +25,9 @@ export function defaultSaved(): Saved {
   }
 }
 
-/** Läser sparad data och lagar allt som ser trasigt ut i stället för att krascha. */
-export function load(): Saved {
+/** Gör om vilken data som helst (lokal, från molnet, trasig) till en giltig Saved. Lagar i stället för att krascha. */
+export function sanitize(raw: unknown): Saved {
   const base = defaultSaved()
-  let raw: unknown
-  try {
-    raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-  } catch {
-    return base
-  }
   if (!raw || typeof raw !== 'object') return base
   const r = raw as Partial<Saved>
 
@@ -87,10 +81,55 @@ export function load(): Saved {
   }
 }
 
-export function save(data: Saved): void {
+/** Det som ligger i webbläsaren: datan och när den senast ändrades (ms sedan 1970). */
+export type Stored = { data: Saved; savedAt: number }
+
+export function loadStored(): Stored {
   try {
-    localStorage.setItem(KEY, JSON.stringify(data))
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (Partial<Saved> & { savedAt?: unknown }) | null
+    if (!raw || typeof raw !== 'object') return { data: defaultSaved(), savedAt: 0 }
+    return { data: sanitize(raw), savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : 0 }
+  } catch {
+    return { data: defaultSaved(), savedAt: 0 }
+  }
+}
+
+export function saveStored(data: Saved, savedAt: number): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...data, savedAt }))
   } catch {
     /* privat läge eller full lagring: spelet fungerar ändå */
+  }
+}
+
+// ---------- Pågående runda (bara på den här enheten) ----------
+const SESSION_KEY = 'impostor.session.v1'
+
+/** Sparar rundan som pågår, så att den finns kvar om sidan laddas om mitt i spelet. null rensar. */
+export function saveSession(session: unknown | null): void {
+  try {
+    if (session === null) localStorage.removeItem(SESSION_KEY)
+    else localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  } catch {
+    /* ignoreras */
+  }
+}
+
+export function loadSession<T>(): T | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as Record<string, unknown> | null
+    const ok =
+      raw &&
+      typeof raw === 'object' &&
+      Array.isArray(raw.players) &&
+      raw.players.length >= 3 &&
+      raw.round && typeof raw.round === 'object' &&
+      typeof (raw.round as Record<string, unknown>).word === 'string' &&
+      Array.isArray((raw.round as Record<string, unknown>).order) &&
+      raw.phase && typeof (raw.phase as Record<string, unknown>).kind === 'string' &&
+      Array.isArray(raw.eliminated)
+    return ok ? (raw as T) : null
+  } catch {
+    return null
   }
 }

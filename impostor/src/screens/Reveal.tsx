@@ -14,14 +14,18 @@ export function Reveal({
   settings,
   onDone,
   onAbort,
+  startIndex = 0,
+  onProgress,
 }: {
+  startIndex?: number
+  onProgress?: (index: number) => void
   round: Round
   players: Player[]
   settings: Settings
   onDone: () => void
   onAbort: () => void
 }) {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(Math.min(Math.max(startIndex, 0), players.length - 1))
   const [stage, setStage] = useState<'pass' | 'card'>('pass')
   const [revealed, setRevealed] = useState(false)
   const [seen, setSeen] = useState(false)
@@ -53,6 +57,7 @@ export function Reveal({
     if (index + 1 >= players.length) onDone()
     else {
       setIndex(index + 1)
+      onProgress?.(index + 1)
       setStage('pass')
     }
   }

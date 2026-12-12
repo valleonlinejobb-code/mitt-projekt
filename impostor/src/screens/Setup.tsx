@@ -1,7 +1,23 @@
 import { AnimatePresence, motion, Reorder } from 'motion/react'
 import { useState } from 'react'
 import { Button, Mask, Screen, Stepper, cx } from '../components/ui'
+import type { CloudStatus } from '../lib/cloud'
 import { MAX_PLAYERS, maxImpostors, MIN_PLAYERS, newId, type Category, type Player, type Settings } from '../lib/game'
+
+const CLOUD_TEXT: Record<CloudStatus, string> = {
+  connecting: 'Ansluter till ditt konto …',
+  saved: 'Allt är sparat på ditt konto',
+  saving: 'Sparar …',
+  error: 'Kunde inte spara på kontot. Ändringarna ligger kvar på den här enheten.',
+  off: 'Sparas bara på den här enheten',
+}
+const CLOUD_DOT: Record<CloudStatus, string> = {
+  connecting: 'bg-mute animate-pulse',
+  saved: 'bg-ok',
+  saving: 'bg-brass animate-pulse',
+  error: 'bg-signal',
+  off: 'bg-mute',
+}
 
 const MODE_LABEL: Record<Settings['mode'], string> = { classic: 'Classic', hint: 'Hint', random: 'Random' }
 const DIFF_LABEL: Record<Settings['difficulty'], string> = { easy: 'Lätt', medium: 'Medel', hard: 'Svår' }
@@ -15,6 +31,7 @@ export function Setup({
   onSettings,
   onStart,
   open,
+  cloud,
 }: {
   players: Player[]
   settings: Settings
@@ -23,6 +40,7 @@ export function Setup({
   onPlayers: (p: Player[]) => void
   onSettings: (s: Settings) => void
   onStart: () => void
+  cloud: CloudStatus
   open: (panel: 'categories' | 'settings' | 'rules' | 'stats') => void
 }) {
   const [newName, setNewName] = useState('')
@@ -200,6 +218,10 @@ export function Setup({
       <Button variant="primary" onClick={onStart} className="mt-6 h-16 w-full text-lg">
         Starta runda
       </Button>
+      <p className="mt-3 flex items-center justify-center gap-2 text-xs text-mute" aria-live="polite">
+        <span className={cx('size-1.5 rounded-full', CLOUD_DOT[cloud])} />
+        {CLOUD_TEXT[cloud]}
+      </p>
     </Screen>
   )
 }

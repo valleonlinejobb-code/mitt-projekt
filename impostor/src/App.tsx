@@ -14,7 +14,8 @@ import {
   type Round,
   type Winner,
 } from './lib/game'
-import { load, save, type Saved } from './lib/storage'
+import { loadSession, loadStored, saveSession, saveStored, type Saved } from './lib/storage'
+import { useCloudSync } from './lib/useCloudSync'
 import { Elimination, LastGuess, Result } from './screens/Outcome'
 import { CategoriesPanel, RulesPanel, SettingsPanel, StatsPanel } from './screens/Panels'
 import { Play } from './screens/Play'
@@ -23,7 +24,7 @@ import { Setup } from './screens/Setup'
 import { Vote } from './screens/Vote'
 
 type Phase =
-  | { kind: 'reveal' }
+  | { kind: 'reveal'; index: number }
   | { kind: 'play' }
   | { kind: 'vote'; runoff: string[] | null }
   | { kind: 'elimination'; votes: Record<string, string>; target: string; remaining: string[] }
@@ -41,12 +42,23 @@ type Session = {
 type Panel = 'categories' | 'settings' | 'rules' | 'stats' | null
 
 export default function App() {
-  const [data, setData] = useState<Saved>(() => load())
-  const [session, setSession] = useState<Session | null>(null)
+  const [stored] = useState(() => loadStored())
+  const [data, setData] = useState<Saved>(stored.data)
+  const [session, setSession] = useState<Session | null>(() => loadSession<Session>())
   const [panel, setPanel] = useState<Panel>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => save(data), [data])
+  // Sparar varje ändring på enheten och i ditt konto. En ny enhet får tillbaka allt från kontot.
+  const cloud = useCloudSync({
+    data,
+    initialSavedAt: stored.savedAt,
+    onRemote: (remote, at) => {
+      setData(remote)
+      saveStored(remote, at)
+    },
+  })
+  // En pågående runda sparas på enheten, så den finns kvar om sidan laddas om mitt i spelet
+  useEffect(() => saveSession(session), [session])
   useEffect(() => configureFeedback(data.settings), [data.settings])
 
   const categories = useMemo(
@@ -71,7 +83,7 @@ export default function App() {
     }
     setError(null)
     update({ players, recentWords: rememberWord(data.recentWords, round.word), roundsPlayed: data.roundsPlayed + 1 })
-    setSession({ round, players, eliminated: [], clueRound: 1, phase: { kind: 'reveal' } })
+    setSession({ round, players, eliminated: [], clueRound: 1, phase: { kind: 'reveal', index: 0 } })
   }
 
   const setPhase = (phase: Phase, patch: Partial<Session> = {}) => setSession((s) => (s ? { ...s, ...patch, phase } : s))
@@ -137,11 +149,21 @@ export default function App() {
             onPlayers={(players) => update({ players })}
             onSettings={(s2) => update({ settings: s2 })}
             onStart={startRound}
+            cloud={cloud}
             open={setPanel}
           />
         )}
         {s?.phase.kind === 'reveal' && (
-          <Reveal key={phaseKey} round={s.round} players={s.players} settings={settings} onDone={() => setPhase({ kind: 'play' })} onAbort={exit} />
+          <Reveal
+            key={phaseKey}
+            round={s.round}
+            players={s.players}
+            settings={settings}
+            startIndex={s.phase.index}
+            onProgress={(index) => setPhase({ kind: 'reveal', index })}
+            onDone={() => setPhase({ kind: 'play' })}
+            onAbort={exit}
+          />
         )}
         {s?.phase.kind === 'play' && (
           <Play

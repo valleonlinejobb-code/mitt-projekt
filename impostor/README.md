@@ -24,3 +24,10 @@ Efter `npm install` fungerar spelet helt utan internet (typsnittet ligger lokalt
 - `src/lib/storage.ts` – sparar spelare, inställningar, egna kategorier och statistik i localStorage
 - `src/lib/feedback.ts` – ljud (Web Audio) och vibration
 - `src/screens/` – skärmarna: start, rollvisning, runda, röstning, avslöjande, resultat, paneler
+
+## Sparning
+Allt du ändrar sparas direkt: spelarnamn, inställningar, egna kategorier och egna ord, statistik och vilka ord som nyligen spelats.
+- **På enheten:** alltid, i webbläsaren.
+- **På ditt konto:** när sidan körs på claude.ai sparas allt också i din privata databas (ingen annan kan läsa den). Då följer ändringarna med mellan telefon och dator, och en ny enhet får tillbaka allt. Den senast ändrade versionen vinner.
+- **Pågående runda:** sparas på enheten, så den finns kvar om sidan laddas om. Rollvisningen fortsätter vid nästa spelare.
+- Under "Starta runda" står om allt är sparat på kontot, eller bara på enheten.

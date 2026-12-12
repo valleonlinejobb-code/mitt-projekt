@@ -307,10 +307,11 @@ describe('egna ord i befintliga kategorier', () => {
 
 describe('sparning av egna ord', () => {
   it('sparas och läses tillbaka, trasig data ignoreras', async () => {
-    const { load, save, defaultSaved } = await import('./storage')
+    const { loadStored, saveStored, defaultSaved } = await import('./storage')
     localStorage.clear()
-    save({ ...defaultSaved(), extraWords: { djur: [{ word: 'Mullvad', hints: ['Jord'], difficulty: 'medium' }], mat: 'trasigt' as never } })
-    const d = load()
+    saveStored({ ...defaultSaved(), extraWords: { djur: [{ word: 'Mullvad', hints: ['Jord'], difficulty: 'medium' }], mat: 'trasigt' as never } }, 1234)
+    const { data: d, savedAt } = loadStored()
+    expect(savedAt).toBe(1234)
     expect(d.extraWords).toEqual({ djur: [{ word: 'Mullvad', hints: ['Jord'], difficulty: 'medium', own: true }] })
   })
 })
@@ -322,7 +323,7 @@ describe('breda kategorier', () => {
   })
 
   it('gamla sparade kategorival och egna ord flyttas till de nya kategorierna', async () => {
-    const { load } = await import('./storage')
+    const { loadStored } = await import('./storage')
     localStorage.clear()
     localStorage.setItem(
       'impostor.v1',
@@ -331,8 +332,72 @@ describe('breda kategorier', () => {
         extraWords: { youtubers: [{ word: 'Jockiboi', hints: [] }], 'svenska-kandisar': [{ word: 'Ernst', hints: [] }] },
       }),
     )
-    const d = load()
+    const d = loadStored().data
     expect(d.settings.categoryIds).toEqual(['kandisar', 'mat'])
     expect(d.extraWords.kandisar.map((w) => w.word)).toEqual(['Jockiboi', 'Ernst'])
+  })
+})
+
+describe('molnsparning', () => {
+  it('gör om data till en post och tillbaka utan att något går förlorat', async () => {
+    const { defaultSaved, sanitize } = await import('./storage')
+    const { toDoc, fromDoc } = await import('./cloud')
+    const d = defaultSaved()
+    d.players = [...d.players, { id: 'x1', name: 'Hampus' }]
+    d.extraWords = { djur: [{ word: 'Mullvad', hints: ['Jord'], difficulty: 'medium', own: true }] }
+    d.customCategories = [{ id: 'egen-1', name: 'Vår klass', group: 'Egna', custom: true, words: [{ word: 'Fröken', hints: [], difficulty: 'medium' }] }]
+    d.stats = { Hampus: { rounds: 3, wins: 2, impostor: 1, impostorWins: 1, points: 5 } }
+    d.roundsPlayed = 7
+    d.recentWords = ['Pizza']
+    const back = fromDoc(toDoc(d, 42) as Record<string, unknown>)
+    expect(back?.at).toBe(42)
+    expect(back?.data).toEqual(sanitize(d))
+    expect(back?.data.players.map((p) => p.name)).toContain('Hampus')
+    expect(back?.data.extraWords.djur[0].word).toBe('Mullvad')
+    expect(back?.data.customCategories[0].name).toBe('Vår klass')
+    expect(back?.data.stats.Hampus.points).toBe(5)
+    expect(back?.data.roundsPlayed).toBe(7)
+  })
+
+  it('tål trasiga poster och för stora poster', async () => {
+    const { defaultSaved } = await import('./storage')
+    const { toDoc, fromDoc } = await import('./cloud')
+    expect(fromDoc(undefined)).toBeNull()
+    expect(fromDoc({})).toBeNull()
+    expect(fromDoc({ payload: 5, savedAt: 1 })).toBeNull()
+    expect(fromDoc({ payload: '{inte json', savedAt: 1 })).toBeNull()
+    const big = defaultSaved()
+    big.recentWords = Array.from({ length: 30000 }, (_, i) => 'ord-' + i)
+    expect(() => toDoc(big, 1)).toThrow()
+  })
+
+  it('den senast ändrade versionen vinner, vid lika tid behålls den lokala', async () => {
+    const { remoteWins } = await import('./cloud')
+    expect(remoteWins(100, 200)).toBe(true)
+    expect(remoteWins(200, 100)).toBe(false)
+    expect(remoteWins(100, 100)).toBe(false)
+    expect(remoteWins(0, 1)).toBe(true)
+  })
+})
+
+describe('pågående runda', () => {
+  it('sparas och läses tillbaka, och trasig data ger ingen runda', async () => {
+    const { saveSession, loadSession } = await import('./storage')
+    localStorage.clear()
+    const session = {
+      round: { number: 1, categoryId: 'mat', categoryName: 'Mat och dryck', word: 'Pizza', impostorIds: ['b'], hints: { b: null }, order: ['a', 'b', 'c'] },
+      players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }],
+      eliminated: [],
+      clueRound: 1,
+      phase: { kind: 'reveal', index: 2 },
+    }
+    saveSession(session)
+    expect(loadSession<typeof session>()).toEqual(session)
+    saveSession(null)
+    expect(loadSession()).toBeNull()
+    localStorage.setItem('impostor.session.v1', '{trasigt')
+    expect(loadSession()).toBeNull()
+    localStorage.setItem('impostor.session.v1', JSON.stringify({ players: [], round: {} }))
+    expect(loadSession()).toBeNull()
   })
 })
