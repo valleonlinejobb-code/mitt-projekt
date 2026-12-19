@@ -9,6 +9,7 @@ import {
   DEFAULT_SETTINGS as REAL_DEFAULTS,
   eliminate,
   maxImpostors,
+  applyRemoved,
   mergeExtraWords,
   parseWordLines,
   normalize,
@@ -445,5 +446,16 @@ describe('trollrunda', () => {
   it('klämmer ogiltiga odds till 50 men behåller giltiga', () => {
     expect(clampSettings({ ...DEFAULT_SETTINGS, trollOdds: -3 }, 5).trollOdds).toBe(50)
     expect(clampSettings({ ...DEFAULT_SETTINGS, trollOdds: 100 }, 5).trollOdds).toBe(100)
+  })
+})
+
+describe('borttagna ord', () => {
+  it('applyRemoved döljer ord oavsett versaler och rör inte andra kategorier', () => {
+    const cat = BUILTIN_CATEGORIES[0]
+    const w = cat.words[0].word
+    const out = applyRemoved(BUILTIN_CATEGORIES, { [cat.id]: [w.toUpperCase()] })
+    expect(out[0].words.length).toBe(cat.words.length - 1)
+    expect(out[0].words.some((x) => x.word === w)).toBe(false)
+    expect(out[1]).toBe(BUILTIN_CATEGORIES[1])
   })
 })

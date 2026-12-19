@@ -1,5 +1,5 @@
 import { LEGACY_IDS } from '../data/words'
-import { DEFAULT_SETTINGS, MAX_PLAYERS, newId, type Category, type ExtraWords, type Player, type Settings, type Stats } from './game'
+import { DEFAULT_SETTINGS, MAX_PLAYERS, newId, type Category, type ExtraWords, type Player, type RemovedWords, type Settings, type Stats } from './game'
 
 const KEY = 'impostor.v1'
 
@@ -8,6 +8,7 @@ export type Saved = {
   settings: Settings
   customCategories: Category[]
   extraWords: ExtraWords
+  removedWords: RemovedWords
   stats: Stats
   recentWords: string[]
   roundsPlayed: number
@@ -19,6 +20,7 @@ export function defaultSaved(): Saved {
     settings: { ...DEFAULT_SETTINGS },
     customCategories: [],
     extraWords: {},
+    removedWords: {},
     stats: {},
     recentWords: [],
     roundsPlayed: 0,
@@ -67,11 +69,21 @@ export function sanitize(raw: unknown): Saved {
     }
   }
 
+  const removedWords: RemovedWords = {}
+  if (r.removedWords && typeof r.removedWords === 'object') {
+    for (const [id, list] of Object.entries(r.removedWords as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue
+      const ok = Array.from(new Set(list.filter((w): w is string => typeof w === 'string' && w.trim() !== '')))
+      if (ok.length) removedWords[LEGACY_IDS[id] ?? id] = ok
+    }
+  }
+
   // Kategorierna slogs ihop till bredare: översätt gamla val.
   settings.categoryIds = Array.from(new Set(settings.categoryIds.map((id) => LEGACY_IDS[id] ?? id)))
 
   return {
     extraWords,
+    removedWords,
     players: players.length >= 3 ? players : base.players,
     settings,
     customCategories: customCategories.map((c) => ({ ...c, custom: true, words: c.words.filter((w) => !w.own) })),

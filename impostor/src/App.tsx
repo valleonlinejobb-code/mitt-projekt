@@ -8,6 +8,7 @@ import {
   createRound,
   decideVote,
   eliminate,
+  applyRemoved,
   mergeExtraWords,
   rememberWord,
   type Player,
@@ -63,8 +64,8 @@ export default function App() {
   useEffect(() => configureFeedback(data.settings), [data.settings])
 
   const categories = useMemo(
-    () => mergeExtraWords([...BUILTIN_CATEGORIES, ...data.customCategories], data.extraWords),
-    [data.customCategories, data.extraWords],
+    () => mergeExtraWords([...applyRemoved(BUILTIN_CATEGORIES, data.removedWords), ...data.customCategories], data.extraWords),
+    [data.customCategories, data.extraWords, data.removedWords],
   )
   const settings = clampSettings(data.settings, data.players.length)
   const update = (patch: Partial<Saved>) => setData((d) => ({ ...d, ...patch }))
@@ -238,6 +239,8 @@ export default function App() {
         onSettings={(s2) => update({ settings: s2 })}
         extraWords={data.extraWords}
         onExtraWords={(extraWords) => update({ extraWords })}
+        removedWords={data.removedWords}
+        onRemovedWords={(removedWords) => update({ removedWords })}
         onCustom={(merged) =>
           setData((d) => ({
             ...d,

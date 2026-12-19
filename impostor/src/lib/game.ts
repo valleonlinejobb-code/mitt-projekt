@@ -7,6 +7,8 @@ export type Player = { id: string; name: string }
 export type WordEntry = { word: string; hints: string[]; difficulty: Difficulty; /** Tillagt av spelarna själva. */ own?: boolean }
 /** Egna ord per kategori-id, även för inbyggda kategorier. */
 export type ExtraWords = Record<string, WordEntry[]>
+/** Inbyggda ord som användaren tagit bort, per kategori-id. */
+export type RemovedWords = Record<string, string[]>
 export type Category = { id: string; name: string; group: string; custom?: boolean; words: WordEntry[] }
 
 export type Mode = 'classic' | 'hint' | 'random'
@@ -154,6 +156,16 @@ export function wordPool(categories: Category[], settings: Pick<Settings, 'categ
       words: c.words.filter((w) => c.custom || w.own || diffs.includes(w.difficulty)),
     }))
     .filter((x) => x.words.length > 0)
+}
+
+/** Döljer inbyggda ord som användaren tagit bort. */
+export function applyRemoved(categories: Category[], removed: RemovedWords): Category[] {
+  return categories.map((c) => {
+    const gone = removed[c.id]
+    if (!gone?.length) return c
+    const set = new Set(gone.map(normalize))
+    return { ...c, words: c.words.filter((w) => !set.has(normalize(w.word))) }
+  })
 }
 
 /** Lägger in egna ord i sina kategorier. Ord som redan finns i kategorin hoppas över. */

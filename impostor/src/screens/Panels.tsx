@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Label, Row, Segmented, Sheet, Toggle, cx } from '../components/ui'
 import { GROUPS } from '../data/words'
-import { TROLL_ODDS, newId, normalize, parseWordLines, type Category, type ExtraWords, type Player, type Settings, type Stats } from '../lib/game'
+import { TROLL_ODDS, newId, normalize, parseWordLines, type Category, type ExtraWords, type Player, type RemovedWords, type Settings, type Stats } from '../lib/game'
 
 // ---------------- Kategorier ----------------
 
@@ -14,6 +14,8 @@ export function CategoriesPanel({
   onCustom,
   extraWords,
   onExtraWords,
+  removedWords,
+  onRemovedWords,
 }: {
   open: boolean
   onClose: () => void
@@ -23,7 +25,10 @@ export function CategoriesPanel({
   onCustom: (cats: Category[]) => void
   extraWords: ExtraWords
   onExtraWords: (e: ExtraWords) => void
+  removedWords: RemovedWords
+  onRemovedWords: (r: RemovedWords) => void
 }) {
+  const [viewId, setViewId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [adding, setAdding] = useState(false)
   const allIds = categories.map((c) => c.id)
@@ -97,18 +102,26 @@ export function CategoriesPanel({
                 {cats.map((c) => {
                   const on = selected.has(c.id)
                   return (
-                    <button
-                      key={c.id}
-                      onClick={() => toggle(c.id)}
-                      aria-pressed={on}
-                      className={cx(
-                        'min-h-10 rounded-full border px-3.5 text-sm font-medium transition-colors',
-                        on ? 'border-ivory bg-ivory text-ink' : 'border-line text-mute hover:text-ivory',
-                      )}
-                    >
-                      {c.name}
-                      <span className={cx('ml-1.5 tabular-nums', on ? 'text-ink/55' : 'text-mute/60')}>{c.words.length}</span>
-                    </button>
+                    <span key={c.id} className="inline-flex">
+                      <button
+                        onClick={() => toggle(c.id)}
+                        aria-pressed={on}
+                        className={cx(
+                          'min-h-10 rounded-l-full border px-3.5 text-sm font-medium transition-colors',
+                          on ? 'border-ivory bg-ivory text-ink' : 'border-line text-mute hover:text-ivory',
+                        )}
+                      >
+                        {c.name}
+                        <span className={cx('ml-1.5 tabular-nums', on ? 'text-ink/55' : 'text-mute/60')}>{c.words.length}</span>
+                      </button>
+                      <button
+                        onClick={() => setViewId(c.id)}
+                        aria-label={`Visa och ändra ord i ${c.name}`}
+                        className="min-h-10 rounded-r-full border border-l-0 border-line px-3 text-sm text-mute hover:text-ivory"
+                      >
+                        ✎
+                      </button>
+                    </span>
                   )
                 })}
               </div>
@@ -131,6 +144,17 @@ export function CategoriesPanel({
           ))}
         </div>
       )}
+
+      <CategoryWords
+        category={categories.find((c) => c.id === viewId) ?? null}
+        extraWords={extraWords}
+        onExtraWords={onExtraWords}
+        removedWords={removedWords}
+        onRemovedWords={onRemovedWords}
+        customs={custom}
+        onCustom={onCustom}
+        onClose={() => setViewId(null)}
+      />
 
       <AddWordsForm
         open={adding}
@@ -208,6 +232,156 @@ function CustomCategoryForm({
       >
         Spara kategori
       </Button>
+    </Sheet>
+  )
+}
+
+function CategoryWords({
+  category,
+  extraWords,
+  onExtraWords,
+  removedWords,
+  onRemovedWords,
+  customs,
+  onCustom,
+  onClose,
+}: {
+  category: Category | null
+  extraWords: ExtraWords
+  onExtraWords: (e: ExtraWords) => void
+  removedWords: RemovedWords
+  onRemovedWords: (r: RemovedWords) => void
+  customs: Category[]
+  onCustom: (cats: Category[]) => void
+  onClose: () => void
+}) {
+  const [filter, setFilter] = useState('')
+  const [text, setText] = useState('')
+  const cat = category
+  const gone = cat ? (removedWords[cat.id] ?? []) : []
+  const q = normalize(filter)
+  const words = useMemo(
+    () => (cat ? cat.words.filter((w) => !q || normalize(w.word).includes(q)) : []),
+    [cat, q],
+  )
+  const parsed = useMemo(() => parseWordLines(text), [text])
+  const have = new Set(cat?.words.map((w) => normalize(w.word)) ?? [])
+  const fresh = parsed.filter((w) => !have.has(normalize(w.word)))
+
+  const remove = (w: { word: string; own?: boolean }) => {
+    if (!cat) return
+    if (w.own) {
+      const next = (extraWords[cat.id] ?? []).filter((x) => x.word !== w.word)
+      const copy = { ...extraWords }
+      if (next.length) copy[cat.id] = next
+      else delete copy[cat.id]
+      onExtraWords(copy)
+    } else if (cat.custom) {
+      onCustom(customs.map((c) => (c.id === cat.id ? { ...c, words: c.words.filter((x) => x.word !== w.word) } : c)))
+    } else {
+      onRemovedWords({ ...removedWords, [cat.id]: [...gone, w.word] })
+    }
+  }
+  const restore = (word: string | null) => {
+    if (!cat) return
+    const next = word === null ? [] : gone.filter((x) => x !== word)
+    const copy = { ...removedWords }
+    if (next.length) copy[cat.id] = next
+    else delete copy[cat.id]
+    onRemovedWords(copy)
+  }
+  const add = () => {
+    if (!cat || !fresh.length) return
+    if (cat.custom) {
+      // Egna kategorier har ord direkt i kategorin.
+      onCustom(customs.map((c) => (c.id === cat.id ? { ...c, words: [...c.words.filter((w) => !w.own), ...fresh] } : c)))
+    } else {
+      onExtraWords({ ...extraWords, [cat.id]: [...(extraWords[cat.id] ?? []), ...fresh.map((w) => ({ ...w, own: true }))] })
+    }
+    setText('')
+  }
+
+  return (
+    <Sheet
+      open={!!cat}
+      onClose={() => {
+        setFilter('')
+        setText('')
+        onClose()
+      }}
+      title={cat ? `${cat.name} · ${cat.words.length} ord` : 'Ord'}
+    >
+      {cat && (
+        <>
+          <label htmlFor="cw-new" className="block text-sm text-mute">
+            Lägg till ord (ett per rad, "Ord | ledtråd")
+          </label>
+          <div className="mt-1 flex gap-2">
+            <textarea
+              id="cw-new"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={1}
+              className="min-h-12 w-full rounded-2xl border border-line bg-panel-2 px-4 py-3 outline-none focus:border-mute"
+            />
+            <Button variant="primary" disabled={!fresh.length} onClick={add} className="shrink-0">
+              Lägg till
+            </Button>
+          </div>
+
+          <input
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Sök bland orden"
+            aria-label="Sök bland orden"
+            className="mt-4 h-12 w-full rounded-2xl border border-line bg-panel-2 px-4 outline-none focus:border-mute"
+          />
+          <ul className="mt-3 space-y-1.5" data-testid="word-list">
+            {words.map((w) => (
+              <li key={w.word} className="flex items-center gap-2 rounded-2xl bg-panel-2 py-1 pr-1 pl-4">
+                <span className="min-w-0 flex-1 truncate">
+                  {w.word}
+                  {w.own && <span className="ml-2 text-xs text-signal">eget</span>}
+                  {w.hints.length > 0 && <span className="ml-2 text-sm text-mute">{w.hints.join(', ')}</span>}
+                </span>
+                <button
+                  onClick={() => remove(w)}
+                  aria-label={`Ta bort ${w.word}`}
+                  className="grid size-11 shrink-0 place-items-center rounded-xl text-2xl leading-none text-mute hover:bg-line hover:text-signal"
+                >
+                  −
+                </button>
+              </li>
+            ))}
+            {words.length === 0 && <li className="text-sm text-mute">Inga ord{filter ? ' matchar sökningen' : ''}.</li>}
+          </ul>
+
+          {gone.length > 0 && (
+            <div className="mt-6">
+              <div className="flex items-center justify-between">
+                <Label>Borttagna ({gone.length})</Label>
+                <button className="text-sm text-mute hover:text-ivory" onClick={() => restore(null)}>
+                  Återställ alla
+                </button>
+              </div>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {gone.map((w) => (
+                  <li key={w} className="flex items-center gap-1 rounded-full bg-panel-2 py-1 pr-1 pl-3.5 text-sm text-mute">
+                    <span>{w}</span>
+                    <button
+                      onClick={() => restore(w)}
+                      aria-label={`Återställ ${w}`}
+                      className="grid size-8 place-items-center rounded-full hover:bg-line hover:text-ivory"
+                    >
+                      +
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
     </Sheet>
   )
 }
