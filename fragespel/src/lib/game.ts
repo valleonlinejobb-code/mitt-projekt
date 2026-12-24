@@ -1,6 +1,15 @@
 import { BANK } from '../data/bank'
 
-export type Question = { id: string; level: number; q: string; a: string }
+export type Question = {
+  id: string
+  level: number
+  q: string
+  a: string
+  /** Felaktiga svarsalternativ. Frågor med minst ett kan ställas som alternativfråga. */
+  wrong?: string[]
+  /** Visa alltid alternativen, oavsett inställningen. */
+  always?: boolean
+}
 export type Category = { id: string; name: string; custom?: boolean; questions: Question[] }
 
 /** Användarens ändringar ovanpå den inbyggda banken. */
@@ -21,13 +30,18 @@ export type Settings = {
   double: boolean
   final: boolean
   timer: number
+  /** Hur många frågor som lottas till alternativfrågor. */
+  choices: Choices
   sound: boolean
   /** Valda kategorier. Tom lista = slumpa. */
   picked: string[]
 }
 
+export type Choices = 'off' | 'some' | 'half' | 'all'
+export const CHOICE_SHARE: Record<Choices, number> = { off: 0, some: 0.25, half: 0.5, all: 1 }
+
 export const DEFAULT_SETTINGS: Settings = {
-  cats: 5, rows: 5, step: 100, rounds: 1, minus: true, double: true, final: true, timer: 30, sound: true, picked: [],
+  cats: 5, rows: 5, step: 100, rounds: 1, minus: true, double: true, final: true, timer: 30, choices: 'some', sound: true, picked: [],
 }
 
 export const TEAM_COLORS = ['#ffc94a', '#ff6f61', '#5fdba7', '#6cc4ff', '#d59bff', '#ff9ecb', '#ffa04d', '#c6e65a']
@@ -35,29 +49,44 @@ export const MAX_TEAMS = 8
 
 export const newId = () => Math.random().toString(36).slice(2, 9)
 
+const isTrueFalse = (a: string) => a === 'Sant' || a === 'Falskt'
+
 export const builtinCategories = (): Category[] =>
   BANK.map((c) => ({
     id: c.id,
     name: c.name,
-    questions: c.rows.map(([level, q, a], i) => ({ id: `${c.id}-${i}`, level, q, a })),
+    questions: c.rows.map(([level, q, a, wrong], i) => ({
+      id: `${c.id}-${i}`, level, q, a, wrong: wrong.split('|'), ...(isTrueFalse(a) ? { always: true } : {}),
+    })),
   }))
 
 export function allCategories(lib: Library): Category[] {
   return [...builtinCategories().map((c) => lib.edits[c.id] ?? c), ...lib.custom]
 }
 
+export const wrongOf = (q: Question) =>
+  [...new Set((q.wrong ?? []).map((w) => w.trim()))].filter((w) => w !== '' && w.toLowerCase() !== q.a.trim().toLowerCase())
+
+/** Alternativen i slumpad ordning. Sant/Falskt har alltid samma ordning. */
+export function optionsFor(q: Question, rng: () => number): string[] | undefined {
+  const wrong = wrongOf(q)
+  if (!wrong.length) return undefined
+  if (isTrueFalse(q.a)) return ['Sant', 'Falskt']
+  return shuffle([q.a, ...wrong], rng)
+}
+
 export const usable = (q: Question) => q.q.trim() !== '' && q.a.trim() !== ''
 /** En kategori kan spelas om den har minst lika många ifyllda frågor som tavlan har rader. */
 export const playable = (c: Category, rows: number) => c.questions.filter(usable).length >= rows
 
-export type Cell = { cat: number; row: number; value: number; q: Question; double: boolean }
+export type Cell = { cat: number; row: number; value: number; q: Question; double: boolean; options?: string[] }
 export type Board = { categories: { id: string; name: string }[]; rows: number; cells: Cell[] }
 
 export type Game = {
   teams: Team[]
   settings: Settings
   boards: Board[]
-  final: { category: string; q: Question } | null
+  final: { category: string; q: Question; options?: string[] } | null
   round: number
   used: string[]
   /** Alla poängändringar i ordning. Ställningen är summan, så ångra är att ta bort den sista. */
@@ -130,6 +159,12 @@ export function createGame(
       const spots = shuffle(cells.filter((c) => c.row > 0 || settings.rows === 1), rng)
       spots.slice(0, r + 1).forEach((c) => (c.double = true))
     }
+    const share = CHOICE_SHARE[settings.choices]
+    const can = cells.filter((c) => !c.q.always && wrongOf(c.q).length > 0)
+    const drawn = new Set(shuffle(can, rng).slice(0, Math.round(can.length * share)))
+    cells.forEach((c) => {
+      if (c.q.always || drawn.has(c)) c.options = optionsFor(c.q, rng)
+    })
     boards.push({ categories: cats.map((c) => ({ id: c.id, name: c.name })), rows: settings.rows, cells })
   }
 
@@ -140,7 +175,9 @@ export function createGame(
     if (rest.length) {
       const max = Math.max(...rest.map((x) => x.q.level))
       const hard = shuffle(rest.filter((x) => x.q.level >= Math.min(max, 4)), rng)
-      final = hard.find((x) => !avoid.has(x.q.id)) ?? hard[0]
+      const chosen = hard.find((x) => !avoid.has(x.q.id)) ?? hard[0]
+      const withOptions = chosen.q.always || rng() < CHOICE_SHARE[settings.choices]
+      final = { ...chosen, ...(withOptions ? { options: optionsFor(chosen.q, rng) } : {}) }
     }
   }
   return { teams, settings, boards, final, round: 0, used: [], log: [], chooser: 0, phase: 'board' }

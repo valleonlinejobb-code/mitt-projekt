@@ -28,7 +28,11 @@ function category(raw: unknown, custom: boolean): Category | null {
   if (typeof c.id !== 'string' || typeof c.name !== 'string') return null
   const questions: Question[] = list(c.questions).map((x) => {
     const q = obj(x)
-    return { id: str(q.id) || newId(), level: int(q.level, 1, 5, 3), q: str(q.q), a: str(q.a) }
+    const wrong = list(q.wrong).filter((w): w is string => typeof w === 'string').slice(0, 3)
+    return {
+      id: str(q.id) || newId(), level: int(q.level, 1, 5, 3), q: str(q.q), a: str(q.a),
+      ...(wrong.length ? { wrong } : {}), ...(q.always === true ? { always: true } : {}),
+    }
   })
   return { id: c.id, name: c.name, ...(custom ? { custom: true } : {}), questions }
 }
@@ -49,6 +53,7 @@ export function sanitize(raw: unknown): Saved {
     final: bool('final'),
     sound: bool('sound'),
     timer: int(s.timer, 0, 120, base.settings.timer),
+    choices: ['off', 'some', 'half', 'all'].includes(s.choices as string) ? (s.choices as Settings['choices']) : base.settings.choices,
     picked: list(s.picked).filter((x): x is string => typeof x === 'string'),
   }
   const teams = list(r.teams)
@@ -74,7 +79,7 @@ export function sanitize(raw: unknown): Saved {
     players: str(r.players),
     settings,
     library: { custom, edits },
-    recent: list(r.recent).filter((x): x is string => typeof x === 'string').slice(-200),
+    recent: list(r.recent).filter((x): x is string => typeof x === 'string').slice(-500),
   }
 }
 

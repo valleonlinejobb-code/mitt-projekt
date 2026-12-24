@@ -100,6 +100,17 @@ export function Setup({
         />
       </section>
 
+      <section className="mt-5">
+        <h2 className="mb-2 font-semibold">Frågor med svarsalternativ</h2>
+        <Segmented
+          label="Frågor med svarsalternativ"
+          value={settings.choices}
+          onChange={(choices) => set({ choices })}
+          options={[{ value: 'off', label: 'Inga' }, { value: 'some', label: 'Några' }, { value: 'half', label: 'Hälften' }, { value: 'all', label: 'Alla' }]}
+        />
+        <p className="mt-1 text-sm text-mute">Vilka frågor det blir lottas när spelet startar. Sant eller falskt har alltid alternativ.</p>
+      </section>
+
       <div className="mt-auto pt-6">
         {error && <p role="alert" className="mb-2 text-center text-sm text-signal">{error}</p>}
         <Button

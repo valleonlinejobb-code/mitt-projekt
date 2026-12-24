@@ -2,6 +2,41 @@ import { useState } from 'react'
 import { Button, Screen, Sheet } from '../components/ui'
 import { allCategories, builtinCategories, newId, usable, type Category, type Library, type Question } from '../lib/game'
 
+/** Felaktiga alternativ för en fråga. Hopfällt tills man öppnar det. */
+function Choices({ q, onChange }: { q: Question; onChange: (p: Partial<Question>) => void }) {
+  const [open, setOpen] = useState(false)
+  const wrong = q.wrong ?? []
+  const count = wrong.filter((w) => w.trim()).length
+  return (
+    <div>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-9 rounded-lg px-1 text-sm font-semibold text-mute hover:text-ivory">
+        {open ? '▾' : '▸'} {count ? `${count} felaktiga alternativ` : 'Lägg till alternativ'}{q.always ? ', visas alltid' : ''}
+      </button>
+      {open && (
+        <div className="space-y-1">
+          {[0, 1, 2].map((i) => (
+            <input
+              key={i}
+              aria-label={`Fel alternativ ${i + 1}`}
+              placeholder={`Fel alternativ ${i + 1}`}
+              value={wrong[i] ?? ''}
+              onChange={(e) => {
+                const next = [0, 1, 2].map((j) => (j === i ? e.target.value : (wrong[j] ?? '')))
+                onChange({ wrong: next })
+              }}
+              className="w-full rounded-xl bg-panel-2 px-3 py-2 outline-none focus:ring-2 focus:ring-gold"
+            />
+          ))}
+          <label className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!q.always} onChange={(e) => onChange({ always: e.target.checked })} className="size-5 accent-[#ffc94a]" />
+            Ställ alltid som alternativfråga
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Frågebiblioteket: ändra inbyggda kategorier eller skapa egna. Allt sparas direkt. */
 export function Editor({ library, onChange, onBack }: { library: Library; onChange: (l: Library) => void; onBack: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null)
@@ -72,6 +107,7 @@ export function Editor({ library, onChange, onBack }: { library: Library; onChan
                       onChange={(e) => setQ(q.id, { a: e.target.value })}
                       className="w-full rounded-xl bg-panel-2 px-3 py-2 font-semibold text-gold outline-none focus:ring-2 focus:ring-gold"
                     />
+                    <Choices q={q} onChange={(p) => setQ(q.id, p)} />
                   </div>
                   <button
                     aria-label={`Ta bort frågan ${q.q || '(tom)'}`}

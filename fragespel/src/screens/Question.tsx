@@ -1,8 +1,9 @@
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
+import { Options } from '../components/Options'
 import { Timer } from '../components/Timer'
 import { Button, Screen } from '../components/ui'
-import { TEAM_COLORS, maxWager, resolveCell, scores, type Cell, type Game } from '../lib/game'
+import { TEAM_COLORS, maxWager, optionsFor, resolveCell, scores, type Cell, type Game } from '../lib/game'
 import { play } from '../lib/sound'
 
 export function Question({
@@ -20,6 +21,8 @@ export function Question({
   const [draft, setDraft] = useState(Math.min(max, cell.value))
   const [marks, setMarks] = useState<Record<string, 1 | -1>>({})
   const [shown, setShown] = useState(false)
+  const [options, setOptions] = useState(cell.options)
+  const [spare] = useState(() => cell.options ?? optionsFor(cell.q, Math.random))
   const value = cell.double ? (wager ?? 0) : cell.value
   const teams = cell.double ? [chooser] : game.teams
   const s = scores(game)
@@ -104,6 +107,7 @@ export function Question({
         >
           {cell.q.q}
         </motion.p>
+        {options && <Options options={options} answer={cell.q.a} shown={shown} onCorrect={() => setShown(true)} />}
         {game.settings.timer > 0 && <Timer seconds={game.settings.timer} stopped={shown} />}
         {shown ? (
           <motion.p
@@ -115,7 +119,10 @@ export function Question({
             {cell.q.a}
           </motion.p>
         ) : (
-          <Button className="mx-auto" onClick={() => setShown(true)}>Visa svaret</Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {!options && spare && <Button variant="ghost" onClick={() => setOptions(spare)}>Ge alternativ</Button>}
+            <Button onClick={() => setShown(true)}>Visa svaret</Button>
+          </div>
         )}
       </div>
 

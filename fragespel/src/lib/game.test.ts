@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BANK } from '../data/bank'
 import {
   DEFAULT_SETTINGS, adjust, builtinCategories, cellKey, createGame, finishFinal, levelFor, ranking, resolveCell, scores,
-  splitIntoTeams, undo, type Game, type Team,
+  splitIntoTeams, undo, wrongOf, type Game, type Team,
 } from './game'
 import { sanitize } from './storage'
 
@@ -12,13 +12,41 @@ const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647
 const make = (over = {}) => createGame(teams, { ...DEFAULT_SETTINGS, ...over }, lib, [], seeded(42))!
 
 describe('bank', () => {
-  it('varje kategori har unika id, 10 frågor med två per nivå och inga tomma', () => {
+  it('varje kategori har unika id, minst tre frågor per nivå, alternativ och inga dubbletter', () => {
     expect(new Set(BANK.map((c) => c.id)).size).toBe(BANK.length)
     for (const c of builtinCategories()) {
-      expect(c.questions.length).toBe(10)
-      for (let l = 1; l <= 5; l++) expect(c.questions.filter((q) => q.level === l).length, `${c.id} ${l}`).toBe(2)
-      expect(c.questions.every((q) => q.q && q.a)).toBe(true)
+      for (let l = 1; l <= 5; l++) expect(c.questions.filter((q) => q.level === l).length, `${c.id} ${l}`).toBeGreaterThanOrEqual(3)
+      for (const q of c.questions) {
+        expect(q.q && q.a).toBeTruthy()
+        const w = wrongOf(q)
+        expect(w.length, q.q).toBe(q.always ? 1 : 3)
+      }
     }
+  })
+  it('ingen fråga förekommer två gånger', () => {
+    const all = builtinCategories().flatMap((c) => c.questions.map((q) => q.q))
+    expect(all.filter((q, i) => all.indexOf(q) !== i)).toEqual([])
+  })
+})
+
+describe('alternativfrågor', () => {
+  const drawn = (choices: 'off' | 'some' | 'half' | 'all') => make({ choices, picked: ['film', 'musik', 'spel', 'geo', 'djur'] }).boards[0].cells
+  it('av ger inga, alla ger alla, hälften ger hälften', () => {
+    expect(drawn('off').filter((c) => c.options).length).toBe(0)
+    expect(drawn('all').filter((c) => c.options).length).toBe(25)
+    expect(drawn('half').filter((c) => c.options).length).toBe(13)
+  })
+  it('alternativen innehåller rätt svar en gång', () => {
+    for (const c of drawn('all')) expect(c.options!.filter((o) => o === c.q.a).length).toBe(1)
+  })
+  it('sant eller falskt har alltid alternativ, även när det är av', () => {
+    const cells = make({ choices: 'off', picked: ['sant'], cats: 3 }).boards[0]
+    const i = cells.categories.findIndex((c) => c.id === 'sant')
+    expect(cells.cells.filter((c) => c.cat === i).every((c) => c.options?.join() === 'Sant,Falskt')).toBe(true)
+  })
+  it('egna alternativ sparas', () => {
+    const s = sanitize({ library: { custom: [{ id: 'x', name: 'N', questions: [{ q: 'a', a: 'b', level: 1, wrong: ['c', 'd'], always: true }] }] } })
+    expect(s.library.custom[0].questions[0]).toMatchObject({ wrong: ['c', 'd'], always: true })
   })
 })
 

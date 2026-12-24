@@ -32,7 +32,7 @@ export default function App() {
     if (!g) return false
     setGame(advance(g))
     const ids = g.boards.flatMap((b) => b.cells.map((c) => c.q.id))
-    update({ teams, recent: [...data.recent, ...ids, ...(g.final ? [g.final.q.id] : [])].slice(-200) })
+    update({ teams, recent: [...data.recent, ...ids, ...(g.final ? [g.final.q.id] : [])].slice(-500) })
     return true
   }
 

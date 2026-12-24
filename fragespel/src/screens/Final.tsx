@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
+import { Options } from '../components/Options'
 import { Scoreboard } from '../components/Scoreboard'
 import { Timer } from '../components/Timer'
 import { Button, Screen } from '../components/ui'
@@ -79,6 +80,7 @@ export function FinalRound({ game, setGame }: { game: Game; setGame: (g: Game) =
       <p className="text-center font-semibold">Final: {final.category}</p>
       <div className="flex flex-1 flex-col justify-center gap-5 py-6 text-center">
         <p className="font-display text-[clamp(1.6rem,6vw,2.8rem)] leading-tight font-bold text-balance">{final.q.q}</p>
+        {final.options && <Options options={final.options} answer={final.q.a} shown={shown} onCorrect={() => setShown(true)} />}
         <Timer seconds={Math.max(60, game.settings.timer)} stopped={shown} />
         {shown ? (
           <motion.p initial={{ scale: 0.6 }} animate={{ scale: 1 }} data-testid="answer" className="mx-auto max-w-full rounded-2xl bg-gold px-6 py-3 font-display text-3xl font-extrabold break-words text-ink">
