@@ -5,6 +5,7 @@ data/
 
 # Impostors ordbibliotek ska versionshanteras
 !impostor/src/data/
+!fragespel/src/data/
 
 # Nedladdade skill-paket (zip), byggs om vid behov
 claude-skills/

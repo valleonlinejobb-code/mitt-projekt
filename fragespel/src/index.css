@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+
+/* Frågesport på en plommonlila scen: gula brickor lyser, korall och mint betyder fel och rätt. */
+@theme {
+  --color-ink: #14102b;
+  --color-panel: #1e1940;
+  --color-panel-2: #2a2357;
+  --color-line: #3b3274;
+  --color-tile: #33298a;
+  --color-tile-2: #4535b0;
+  --color-ivory: #fbf6ec;
+  --color-mute: #aaa1d1;
+  --color-gold: #ffc94a;
+  --color-signal: #ff6f61;
+  --color-mint: #5fdba7;
+
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+:root { color-scheme: dark; }
+html, body, #root { min-height: 100%; }
+
+body {
+  background:
+    radial-gradient(70rem 45rem at 50% -15%, rgb(120 90 255 / 0.28), transparent 65%),
+    radial-gradient(40rem 30rem at 100% 110%, rgb(255 111 97 / 0.1), transparent 60%),
+    var(--color-ink);
+  background-attachment: fixed;
+  color: var(--color-ivory);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+
+input, textarea, select { font: inherit; color: inherit; }
+
+/* Brickorna på tavlan */
+.tile {
+  background: linear-gradient(170deg, var(--color-tile-2), var(--color-tile));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 4px 0 rgb(0 0 0 / 0.28);
+  color: var(--color-gold);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.3);
+}
+.tile:not(:disabled):hover { filter: brightness(1.18); }
+.tile:not(:disabled):active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 0 rgb(0 0 0 / 0.28); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
